@@ -1,0 +1,121 @@
+# Environment Variables
+.env
+.env.local
+.env.*.local
+
+# Virtual Environment
+venv/
+env/
+ENV/
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Testing
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.hypothesis/
+
+# IDE & Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.sublime-project
+.sublime-workspace
+*.code-workspace
+
+# OS Specific
+Thumbs.db
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Project Specific
+temp_*.wav
+temp_*.mp3
+temp_*.m4a
+temp_*.flac
+temp_*.ogg
+notes.pdf
+generated_*.pdf
+*.pdf
+temp/
+uploads/
+
+# Whisper Model Cache (Optional - can be large)
+# ~/.cache/whisper/
+# models/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Runtime
+.pytest_cache/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Temporary Files
+*.tmp
+*.bak
+*.backup
+.~*
+
+# Package Lock Files (Optional - uncomment if you prefer to keep lock files)
+# poetry.lock
+# Pipfile.lock
+
+# IDE Debugger
+.vscode/launch.json
+.vscode/settings.json
+
+# uWSGI/Gunicorn
+uwsgi_params
+*.sock
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Node modules (if running npm scripts)
+node_modules/
+package-lock.json
+yarn.lock
+
+# Misc
+.env.example# Don't commit this

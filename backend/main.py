@@ -1,9 +1,9 @@
 import os
 import shutil
-import whisper
 import logging
 import traceback
 import re
+from pathlib import Path
 from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,11 +19,16 @@ logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
 
 # Load environment variables
-load_dotenv()
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(dotenv_path=BASE_DIR / ".env")
+
+groq_api_key = os.getenv("GROQ_API_KEY")
+if not groq_api_key:
+    raise RuntimeError("GROQ_API_KEY is missing. Add it to backend/.env")
 
 # Groq Client
 client = Groq(
-    api_key=os.environ.get("GROQ_API_KEY"),
+    api_key=groq_api_key,
 )
 
 app = FastAPI()
@@ -44,14 +49,6 @@ async def root():
     return {"message": "API is running", "endpoints": ["/process-audio/", "/generate-pdf/"]}
 
 # -----------------------
-# Load Whisper locally
-# -----------------------
-print("Loading Whisper model...")
-whisper_model = whisper.load_model("base")
-print("Whisper loaded.")
-
-
-# -----------------------
 # Endpoint 1: Audio → Structured Notes
 # -----------------------
 @app.post("/process-audio/")
@@ -63,9 +60,15 @@ async def process_audio(file: UploadFile = File(...)):
         with open(temp_audio, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
 
-        # 1️⃣ Transcribe locally
-        result = whisper_model.transcribe(temp_audio)
-        transcript = result["text"]
+        # 1) Transcribe using Groq-hosted Whisper to avoid local Torch dependency issues.
+        with open(temp_audio, "rb") as audio_file:
+            transcription = client.audio.transcriptions.create(
+                file=(audio_file.name, audio_file.read()),
+                model="whisper-large-v3",
+                response_format="json",
+            )
+
+        transcript = transcription.text
 
         os.remove(temp_audio)
 

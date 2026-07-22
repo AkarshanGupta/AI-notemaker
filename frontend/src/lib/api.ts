@@ -1,4 +1,6 @@
-const API_BASE = "http://127.0.0.1:8000";
+const API_BASE = (
+  import.meta.env.VITE_API_BASE_URL || "https://ai-notemaker.onrender.com"
+).replace(/\/$/, "");
 
 export async function processAudio(file: File): Promise<string> {
   const formData = new FormData();

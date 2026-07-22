@@ -8,6 +8,13 @@ export async function processAudio(file: File): Promise<string> {
   const formData = new FormData();
   formData.append("file", file);
 
+  console.info("Uploading audio", {
+    name: file.name,
+    type: file.type,
+    size: file.size,
+    apiBase: API_BASE,
+  });
+
   const response = await fetch(`${API_BASE}/process-audio/`, {
     method: "POST",
     body: formData,

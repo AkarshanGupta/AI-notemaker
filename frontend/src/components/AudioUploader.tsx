@@ -4,7 +4,7 @@ import { Mic, Square, Trash2, Loader2, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface AudioUploaderProps {
-  onSubmit: (file: File) => void;
+  onSubmit: (file: File) => Promise<void> | void;
   isProcessing: boolean;
 }
 
@@ -80,7 +80,15 @@ const AudioUploader = ({ onSubmit, isProcessing }: AudioUploaderProps) => {
         const file = new File([audioBlob], `recording-${Date.now()}.wav`, {
           type: "audio/wav",
         });
-        onSubmit(file);
+        console.info("Recording stopped, submitting file", {
+          name: file.name,
+          type: file.type,
+          size: file.size,
+        });
+
+        void Promise.resolve(onSubmit(file)).catch((error) => {
+          console.error("Audio upload failed", error);
+        });
 
         if (streamRef.current) {
           streamRef.current.getTracks().forEach((track) => track.stop());
@@ -98,7 +106,9 @@ const AudioUploader = ({ onSubmit, isProcessing }: AudioUploaderProps) => {
 
   const cancelRecording = useCallback(() => {
     if (mediaRecorderRef.current) {
-      mediaRecorderRef.current.abort();
+      if (mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
+      }
       setIsRecording(false);
     }
 

@@ -1,5 +1,7 @@
 const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL || "https://ai-notemaker.onrender.com"
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? "http://localhost:8000" : "https://ai-notemaker.onrender.com")
 ).replace(/\/$/, "");
 
 export async function processAudio(file: File): Promise<string> {

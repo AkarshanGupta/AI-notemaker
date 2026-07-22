@@ -75,23 +75,23 @@ const AudioUploader = ({ onSubmit, isProcessing }: AudioUploaderProps) => {
 
   const stopRecording = useCallback(() => {
     if (mediaRecorderRef.current && isRecording) {
-      mediaRecorderRef.current.stop();
-
       mediaRecorderRef.current.onstop = () => {
         const audioBlob = new Blob(audioChunksRef.current, { type: "audio/wav" });
         const file = new File([audioBlob], `recording-${Date.now()}.wav`, {
           type: "audio/wav",
         });
         onSubmit(file);
+
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach((track) => track.stop());
+        }
       };
+
+      mediaRecorderRef.current.stop();
 
       setIsRecording(false);
       if (animationIdRef.current) {
         cancelAnimationFrame(animationIdRef.current);
-      }
-
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
       }
     }
   }, [isRecording, onSubmit]);

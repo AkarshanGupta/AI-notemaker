@@ -90,12 +90,12 @@ const Index = () => {
               {apiOnline ? (
                 <>
                   <Wifi className="h-3.5 w-3.5 text-success" />
-                  <span>API connected</span>
+                  <span>Backend reachable</span>
                 </>
               ) : (
                 <>
                   <WifiOff className="h-3.5 w-3.5 text-destructive" />
-                  <span>API offline</span>
+                  <span>Backend unreachable</span>
                 </>
               )}
             </div>

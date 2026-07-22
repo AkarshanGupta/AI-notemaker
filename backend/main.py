@@ -26,6 +26,8 @@ groq_api_key = os.getenv("GROQ_API_KEY")
 if not groq_api_key:
     raise RuntimeError("GROQ_API_KEY is missing. Add it to backend/.env")
 
+frontend_origin = os.getenv("FRONTEND_ORIGIN", "https://ai-notemaker-two.vercel.app")
+
 # Groq Client
 client = Groq(
     api_key=groq_api_key,
@@ -35,7 +37,7 @@ app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[frontend_origin, "http://localhost:5173", "http://localhost:8080"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -54,6 +56,7 @@ async def root():
 @app.post("/process-audio/")
 async def process_audio(file: UploadFile = File(...)):
     try:
+        logger.info(f"Received /process-audio/ upload: {file.filename} ({file.content_type})")
         temp_audio = f"temp_{file.filename}"
 
         # Save uploaded file

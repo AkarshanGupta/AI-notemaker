@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Mic, Square, Trash2, Loader2, Volume2 } from "lucide-react";
+import { Mic, Pause, Play, Square, Trash2, Loader2, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface AudioUploaderProps {
@@ -10,13 +10,15 @@ interface AudioUploaderProps {
 
 const AudioUploader = ({ onSubmit, isProcessing }: AudioUploaderProps) => {
   const [isRecording, setIsRecording] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [duration, setDuration] = useState(0);
   const [level, setLevel] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const animationIdRef = useRef<number | null>(null);
-  const startTimeRef = useRef<number>(0);
+  const segmentStartTimeRef = useRef<number>(0);
+  const elapsedBeforePauseRef = useRef<number>(0);
   const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
@@ -49,12 +51,15 @@ const AudioUploader = ({ onSubmit, isProcessing }: AudioUploaderProps) => {
 
       mediaRecorder.start();
       setIsRecording(true);
+      setIsPaused(false);
       setDuration(0);
-      startTimeRef.current = Date.now();
+      elapsedBeforePauseRef.current = 0;
+      segmentStartTimeRef.current = Date.now();
 
       // Update duration and levels
       const updateMetrics = () => {
-        setDuration(Math.floor((Date.now() - startTimeRef.current) / 1000));
+        const elapsedInCurrentSegment = Math.floor((Date.now() - segmentStartTimeRef.current) / 1000);
+        setDuration(elapsedBeforePauseRef.current + elapsedInCurrentSegment);
 
         if (analyserRef.current) {
           const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
@@ -73,8 +78,48 @@ const AudioUploader = ({ onSubmit, isProcessing }: AudioUploaderProps) => {
     }
   }, []);
 
+  const pauseRecording = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+      elapsedBeforePauseRef.current += Math.floor((Date.now() - segmentStartTimeRef.current) / 1000);
+      mediaRecorderRef.current.pause();
+      setIsPaused(true);
+
+      if (animationIdRef.current) {
+        cancelAnimationFrame(animationIdRef.current);
+        animationIdRef.current = null;
+      }
+    }
+  }, []);
+
+  const resumeRecording = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === "paused") {
+      mediaRecorderRef.current.resume();
+      setIsPaused(false);
+      segmentStartTimeRef.current = Date.now();
+
+      const updateMetrics = () => {
+        const elapsedInCurrentSegment = Math.floor((Date.now() - segmentStartTimeRef.current) / 1000);
+        setDuration(elapsedBeforePauseRef.current + elapsedInCurrentSegment);
+
+        if (analyserRef.current) {
+          const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
+          analyserRef.current.getByteFrequencyData(dataArray);
+          const average = dataArray.reduce((a, b) => a + b) / dataArray.length;
+          setLevel((average / 255) * 100);
+        }
+
+        animationIdRef.current = requestAnimationFrame(updateMetrics);
+      };
+
+      updateMetrics();
+    }
+  }, []);
+
   const stopRecording = useCallback(() => {
     if (mediaRecorderRef.current && isRecording) {
+      if (mediaRecorderRef.current.state === "recording") {
+        elapsedBeforePauseRef.current += Math.floor((Date.now() - segmentStartTimeRef.current) / 1000);
+      }
       mediaRecorderRef.current.onstop = () => {
         const audioBlob = new Blob(audioChunksRef.current, { type: "audio/wav" });
         const file = new File([audioBlob], `recording-${Date.now()}.wav`, {
@@ -98,8 +143,10 @@ const AudioUploader = ({ onSubmit, isProcessing }: AudioUploaderProps) => {
       mediaRecorderRef.current.stop();
 
       setIsRecording(false);
+      setIsPaused(false);
       if (animationIdRef.current) {
         cancelAnimationFrame(animationIdRef.current);
+        animationIdRef.current = null;
       }
     }
   }, [isRecording, onSubmit]);
@@ -110,6 +157,7 @@ const AudioUploader = ({ onSubmit, isProcessing }: AudioUploaderProps) => {
         mediaRecorderRef.current.stop();
       }
       setIsRecording(false);
+      setIsPaused(false);
     }
 
     if (animationIdRef.current) {
@@ -123,6 +171,8 @@ const AudioUploader = ({ onSubmit, isProcessing }: AudioUploaderProps) => {
     setDuration(0);
     setLevel(0);
     audioChunksRef.current = [];
+    elapsedBeforePauseRef.current = 0;
+    segmentStartTimeRef.current = 0;
   }, []);
 
   const formatDuration = (seconds: number) => {
@@ -145,15 +195,15 @@ const AudioUploader = ({ onSubmit, isProcessing }: AudioUploaderProps) => {
             >
               <div className="flex items-center justify-center gap-3">
                 <motion.div
-                  animate={{ scale: [1, 1.1, 1] }}
-                  transition={{ duration: 0.6, repeat: Infinity }}
+                  animate={isPaused ? { scale: 1 } : { scale: [1, 1.1, 1] }}
+                  transition={isPaused ? { duration: 0 } : { duration: 0.6, repeat: Infinity }}
                   className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/20"
                 >
                   <div className="h-3 w-3 rounded-full bg-destructive"></div>
                 </motion.div>
                 <div className="text-left">
                   <p className="font-body text-sm font-semibold text-foreground">
-                    Recording...
+                    {isPaused ? "Recording paused" : "Recording..."}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {formatDuration(duration)}
@@ -176,7 +226,7 @@ const AudioUploader = ({ onSubmit, isProcessing }: AudioUploaderProps) => {
               </div>
 
               <p className="text-xs text-muted-foreground">
-                Speak clearly into your microphone
+                {isPaused ? "Resume when you want to continue" : "Speak clearly into your microphone"}
               </p>
             </motion.div>
           ) : (
@@ -216,6 +266,14 @@ const AudioUploader = ({ onSubmit, isProcessing }: AudioUploaderProps) => {
           </Button>
         ) : (
           <>
+            <Button
+              onClick={isPaused ? resumeRecording : pauseRecording}
+              variant="outline"
+              className="h-12"
+              size="lg"
+            >
+              {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+            </Button>
             <Button
               onClick={stopRecording}
               className="flex-1 h-12 text-sm font-semibold tracking-wide bg-primary"
